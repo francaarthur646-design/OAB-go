@@ -110,7 +110,7 @@ function mkA(p){var a=document.createElement('canvas');a.className='rd-a';
 function pt(e){var b=a.getBoundingClientRect();return[(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height]}
 a.onpointerdown=function(e){if(!tool)return;var q=pt(e);
 if(tool==='e'){erase(p,q);return}
-if(tool==='x'){var t=prompt('Texto:');if(t&&t.trim())add({p:p.n,t:'x',c:col(),s:.03,x:q[0],y:q[1],txt:t.trim()});return}
+if(tool==='x'){var cc=col();ask('Texto da anotação','',function(v){if(v.trim())add({p:p.n,t:'x',c:cc,s:.03,x:q[0],y:q[1],txt:v.trim()})},1);return}
 try{a.setPointerCapture(e.pointerId)}catch(z){}
 cs={p:p.n,t:tool,c:col(),w:tool==='h'?.03:.0035,pts:[q]};paint(p)};
 a.onpointermove=function(e){if(!cs||cs.p!==p.n)return;var q=pt(e);if(cs.t==='h')cs.pts=[cs.pts[0],[q[0],cs.pts[0][1]]];else cs.pts.push(q);paint(p)};
@@ -123,6 +123,12 @@ cb.onclick=function(){ci=(ci+1)%4;setTool(tool)};
 un.onclick=function(){var n=A.pop();if(n){paint(pages[n.p-1]);sched()}};
 sv.onclick=function(){menu()};
 [cb,un,sv].forEach(function(b){tl.appendChild(b)});setTool('');
+function ask(t,v,cb,multi){var m=el('div','rd-m'),c=el('div','rd-mc'),i=el(multi?'textarea':'input');i.value=v||'';if(multi)i.rows=3;else i.type='text';
+i.style.cssText='width:100%;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:1rem';
+var ok=el('button','btn','OK'),no=el('button','btn','Cancelar');
+function fim(go){m.remove();if(go)cb(i.value)}
+ok.onclick=function(){fim(1)};no.onclick=function(){fim(0)};
+c.appendChild(el('div','event-title',t));c.appendChild(i);c.appendChild(ok);c.appendChild(no);m.appendChild(c);ov.appendChild(m);setTimeout(function(){i.focus()},60)}
 function menu(){var m=el('div','rd-m'),c=el('div','rd-mc');
 function b(t,f){var x=el('button','btn',t);x.onclick=function(){m.remove();if(f)f()};c.appendChild(x)}
 c.appendChild(el('div','event-title','Salvar PDF com anotações'));
@@ -173,7 +179,7 @@ var raf=0;
 sc.addEventListener('scroll',function(){if(raf)return;raf=requestAnimationFrame(function(){raf=0;setPg(Math.floor((sc.scrollTop+sc.clientHeight/3)/hOf())+1)})},{passive:true});
 function zoomTo(z){var n=cur;zoom=Math.min(3,Math.max(.6,z));layout();goto(n)}
 bm.onclick=function(){zoomTo(zoom-.25)};bp.onclick=function(){zoomTo(zoom+.25)};
-pg.onclick=function(){var v=parseInt(prompt('Ir para a página (1 a '+N+'):',cur),10);if(v>0)goto(v)};
+pg.onclick=function(){ask('Ir para a página (1 a '+N+')',cur,function(v){v=parseInt(v,10);if(v>0)goto(v)})};
 var rt=0;function onRs(){clearTimeout(rt);rt=setTimeout(function(){var n=cur;layout();goto(n)},200)}
 window.addEventListener('resize',onRs);
 function close(fromPop){
@@ -277,4 +283,73 @@ function review(){
 box.appendChild(el('div','event-title',pend.length+' arquivo(s) para importar'));
 var h=el('div','meta-text','Confira o tipo e a matéria detectados e corrija o que precisar.');h.style.margin='4px 0 10px';box.appendChild(h);
 pend.forEach(function(p){
-var row=el('div','event'),bd=el('div','event-body'),a=el('div','fr
+var row=el('div','event'),bd=el('div','event-body'),a=el('div','fr');
+bd.appendChild(el('div','event-title',p.f.name));
+a.appendChild(sel(['Apostila','Mapa mental','Questões','Simulado'],p.tipo,function(v){p.tipo=v}));
+a.appendChild(sel(MN,p.materia,function(v){p.materia=v}));
+bd.appendChild(a);row.appendChild(bd);box.appendChild(row);
+});
+var r=el('div','row'),ok=el('button','btn','Salvar no aparelho'),no=el('button','btn','Cancelar');
+ok.onclick=save;no.onclick=function(){pend=null;render()};
+r.appendChild(ok);r.appendChild(no);box.appendChild(r);
+}
+
+function drawList(){
+lst.innerHTML='';
+var tipos=seg==='Materiais'?['Apostila','Mapa mental']:seg==='Questões'?['Questões']:['Simulado'];
+var rs=recs.filter(function(r){return tipos.indexOf(r.tipo)>=0&&(!q||norm(r.name).indexOf(norm(q))>=0)});
+if(!rs.length){lst.appendChild(el('div','empty-state','Nenhum arquivo aqui ainda. Use os botões de importar.'));return}
+var g={};
+rs.forEach(function(r){var k=r.materia||'Sem matéria';(g[k]=g[k]||[]).push(r)});
+Object.keys(g).sort(function(a,b){return a.localeCompare(b,'pt')}).forEach(function(k){
+var d=document.createElement('details');d.className='tools';d.style.marginTop='10px';
+if(q||seg==='Simulados')d.open=true;
+d.appendChild(el('summary','',k+' ('+g[k].length+')'));
+g[k].sort(function(a,b){return a.tipo.localeCompare(b.tipo)||a.name.localeCompare(b.name,'pt',{numeric:true})}).forEach(function(r){
+var row=el('div','event'),bd=el('div','event-body'),a=el('div','fr');
+bd.appendChild(el('div','event-title',r.name.replace(/\.[^.]+$/,'')));
+bd.appendChild(el('div','meta-text',r.tipo+' · '+(r.size/1048576).toFixed(1)+' MB'));
+var o=el('button','btn','Abrir'),x=el('button','mini','🗑');
+o.onclick=function(){openRec(r)};
+x.onclick=function(){if(confirm('Excluir este arquivo do aparelho?'))del(r.id)};
+a.appendChild(o);a.appendChild(x);bd.appendChild(a);row.appendChild(bd);d.appendChild(row);
+});
+lst.appendChild(d);
+});
+}
+
+function render(){
+box.innerHTML='';
+if(pend){review();return}
+var s=el('div','seg');
+['Materiais','Questões','Simulados'].forEach(function(n){
+var b=el('button','btn'+(n===seg?' on':''),n);b.onclick=function(){seg=n;render()};s.appendChild(b);
+});
+box.appendChild(s);
+var imp=el('div','quick'),
+b1=el('button','btn','📥 Importar arquivos'),
+b2=el('button','btn','📂 Importar pasta'),
+b3=el('button','btn','⬇ Exportar backup'),
+b4=el('button','btn','⬆ Restaurar backup');
+b1.onclick=function(){pick(false)};
+b2.onclick=function(){pick(true)};
+b3.onclick=function(){exportBackup(b3)};
+b4.onclick=function(){
+var input=document.createElement('input');input.type='file';input.accept='.json,application/json';
+input.onchange=function(){if(input.files.length)importBackup(input.files[0])};
+input.click();
+};
+imp.appendChild(b1);imp.appendChild(b2);imp.appendChild(b3);imp.appendChild(b4);
+box.appendChild(imp);
+var inp=el('input');inp.type='text';inp.placeholder='Buscar pelo nome...';inp.value=q;
+inp.style.cssText='width:100%;padding:9px 12px;margin-bottom:6px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)';
+inp.oninput=function(){q=inp.value;drawList()};
+box.appendChild(inp);
+lst=el('div');box.appendChild(lst);
+var n=el('div','meta-text','Os arquivos ficam guardados só neste aparelho e não entram no backup de texto.');n.style.marginTop='14px';box.appendChild(n);
+drawList();
+}
+
+openDb(load);
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+})();
