@@ -1,4 +1,4 @@
-const CACHE = "rota-oab-v2";
+const CACHE = "rota-oab-v3";
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
@@ -14,8 +14,9 @@ self.addEventListener("fetch", e => {
       caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
       return res;
     }).catch(() => caches.match(e.request).then(r => r || caches.match("./index.html")))
-    /* COLE ESTE TRECHO NO FIM DO SEU sw.js (não substitua o arquivo todo).
-   Faz o toque na notificação abrir/focar o app. */
+  );
+});
+
 self.addEventListener("notificationclick", function (event) {
   event.notification.close();
   var url = (event.notification.data && event.notification.data.url) || "./index.html";
