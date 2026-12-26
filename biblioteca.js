@@ -89,7 +89,7 @@ pg.style.minWidth='84px';pg.style.fontSize='.85rem';
 history.pushState({rd:1},'');
 var sm='';try{sm=localStorage.getItem('oab_ptr')||''}catch(z){}
 var mode=sm||'b',auto=!sm,penT=0,pnT=0;
-var WD={p:[.002,.0035,.007],h:[.018,.03,.045]},wi={p:1,h:1},er=null,fbR=function(){};
+var WD={p:[.002,.0035,.007],h:[.018,.03,.045]},wi={p:1,h:1},er=null,btT=0,fbR=function(){};
 var A=[],cs=null,tool='',ci=0,sT=0,tt=ttl.textContent,PAL={h:['#facc15','#4ade80','#f472b6','#38bdf8'],p:['#ef4444','#3b82f6','#16a34a','#111111']};
 function col(){return(tool==='h'?PAL.h:PAL.p)[ci]}
 function flash(m){ttl.textContent=m;setTimeout(function(){ttl.textContent=tt},1600)}
@@ -112,7 +112,7 @@ if(best>=0&&bd<18){var pn=A[best].p;A.splice(best,1);paint(pages[pn-1]);sched()}
 function mkA(p){var a=document.createElement('canvas');a.className='rd-a';
 function pt(e){var b=a.getBoundingClientRect();return[(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height]}
 a.onpointerdown=function(e){if(!tool||!allow(e))return;var q=pt(e);
-if(tool==='e'||(e.pointerType==='pen'&&(e.buttons&34))){er=e.pointerId;try{a.setPointerCapture(er)}catch(z){}erase(p,q);return}
+if(tool==='e'||(e.pointerType==='pen'&&((e.buttons&34)||Date.now()-btT<250))){er=e.pointerId;try{a.setPointerCapture(er)}catch(z){}erase(p,q);return}
 if(tool==='x'){var cc=col();ask('Texto da anotação','',function(v){if(v.trim())add({p:p.n,t:'x',c:cc,s:.03,x:q[0],y:q[1],txt:v.trim()})},1);return}
 try{a.setPointerCapture(e.pointerId)}catch(z){}
 cs={p:p.n,id:e.pointerId,t:tool,c:col(),w:WD[tool][wi[tool]],pts:[q]};paint(p)};
@@ -155,6 +155,22 @@ if(tool==='p'||tool==='h'){var g=line();[6,11,18].forEach(function(px,i){var b=b
 place()};
 if(vv){vv.addEventListener('resize',place);vv.addEventListener('scroll',place)}
 fbR();
+/* ---------- dois dedos movem e ampliam com a ferramenta ativa ---------- */
+var tc=new Map(),g=null;
+function mid(){var a=Array.from(tc.values());return{x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2,d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)}}
+sc.addEventListener('pointerdown',function(e){if(e.pointerType!=='touch'||!tool||mode!=='p')return;tc.set(e.pointerId,{x:e.clientX,y:e.clientY});
+if(tc.size===2&&Date.now()-penT>600){var m=mid();g={x:m.x,y:m.y,d0:m.d,d:m.d}}else g=null},true);
+sc.addEventListener('pointermove',function(e){if(!tc.has(e.pointerId))return;tc.set(e.pointerId,{x:e.clientX,y:e.clientY});
+if(!g||tc.size!==2)return;var m=mid();sc.scrollLeft-=m.x-g.x;sc.scrollTop-=m.y-g.y;g.x=m.x;g.y=m.y;g.d=m.d},true);
+function fim(e){if(!tc.delete(e.pointerId)||!g)return;var k=g.d/(g.d0||1);g=null;
+if(Math.abs(k-1)<.12)return;var ry=sc.scrollTop/(sc.scrollHeight||1),rx=sc.scrollLeft/(sc.scrollWidth||1);
+zoom=Math.min(3,Math.max(.6,zoom*k));layout();sc.scrollTop=ry*sc.scrollHeight;sc.scrollLeft=rx*sc.scrollWidth}
+sc.addEventListener('pointerup',fim,true);sc.addEventListener('pointercancel',fim,true);
+/* ---------- botão da caneta: registra e mostra o que o tablet envia ---------- */
+var dg=el('div');dg.style.cssText='position:fixed;left:8px;bottom:8px;z-index:65;font-size:.75rem;padding:4px 8px;border-radius:8px;background:var(--panel);border:1px solid var(--line);color:var(--ink);pointer-events:none';ov.appendChild(dg);dg.textContent='Teste da caneta: aguardando';
+['pointerdown','pointermove'].forEach(function(n){ov.addEventListener(n,function(e){if(e.pointerType!=='pen')return;
+if((e.buttons&34)||e.button===2||e.button===5)btT=Date.now();
+if(n==='pointerdown'||(e.buttons&34))dg.textContent='tipo='+e.pointerType+' button='+e.button+' buttons='+e.buttons},true)});
 function ask(t,v,cb,multi){var m=el('div','rd-m'),c=el('div','rd-mc'),i=el(multi?'textarea':'input');i.value=v||'';if(multi)i.rows=3;else i.type='text';
 i.style.cssText='width:100%;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:1rem';
 var ok=el('button','btn','OK'),no=el('button','btn','Cancelar');
